@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>DIEGOL — Pedidos y Facturas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .size-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .hist-filter.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    #export-wrapper {
+      background: #ffffff;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- Barra superior -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <img id="headerLogo" src="" alt="" class="w-9 h-9 rounded-lg object-contain bg-white p-0.5 hidden shrink-0" />
+        <div class="min-w-0">
+          <h1 id="headerStoreName" class="font-extrabold text-sm sm:text-base tracking-tight truncate">DIEGOL TIENDA DEPORTIVA</h1>
+          <p class="text-[11px] text-emerald-400 font-medium">Facturas y Pedidos</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="openHistoryModal()" class="relative text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-2.5 py-2 rounded-lg border border-slate-700 font-semibold flex items-center gap-1">
+          <span>Historial</span>
+          <span id="historyBadge" class="bg-emerald-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none hidden">0</span>
+        </button>
+        <button onclick="resetOrder()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-2 rounded-lg border border-slate-700 font-medium">
+          Nuevo
+        </button>
+        <button onclick="openStoreModal()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-2 rounded-lg font-semibold">
+          Tienda
+        </button>
+      </div>
+    </div>
+
+    <!-- Selector de modo -->
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 pb-3">
+      <div class="grid grid-cols-2 bg-slate-800 p-1 rounded-xl gap-1">
+        <button id="tabCliente" onclick="setMode('cliente')" class="py-2 text-sm font-bold rounded-lg transition bg-emerald-500 text-slate-950">
+          Factura (Cliente)
+        </button>
+        <button id="tabProveedor" onclick="setMode('proveedor')" class="py-2 text-sm font-bold rounded-lg transition text-slate-300 hover:text-white">
+          Pedido (Proveedor)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- Sección 1: Datos de Cliente o Proveedor -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="partyTitle" class="font-bold text-slate-900 text-sm uppercase tracking-wider">Datos del Cliente</h2>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-500">N°</span>
+          <input id="docNumber" type="text" oninput="onDataChange()" class="w-20 text-xs font-bold text-center border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Formulario Cliente -->
+      <div id="clientFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cliente</label>
+          <input id="clientName" type="text" placeholder="Nombre del cliente" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp</label>
+          <input id="clientPhone" type="tel" placeholder="Ej: 300 123 4567" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Dirección</label>
+          <input id="clientAddress" type="text" placeholder="Dirección, barrio y ciudad" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Formulario Proveedor -->
+      <div id="supplierFields" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Proveedor (opcional)</label>
+            <input id="supplierName" type="text" placeholder="Nombre del proveedor" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp proveedor (opcional)</label>
+            <input id="supplierPhone" type="tel" placeholder="Ej: 300 000 0000" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <label class="text-xs font-semibold text-slate-600">Dirección de envío (editable)</label>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="useStoreAddress()" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded-md border border-slate-200">
+                Usar mi tienda
+              </button>
+              <button type="button" onclick="useClientAddress()" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold px-2 py-1 rounded-md border border-emerald-200">
+                Usar dir. cliente
+              </button>
+            </div>
+          </div>
+          <input id="shippingAddress" type="text" placeholder="Dirección a donde debe enviar el proveedor" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+          <span class="text-xs font-medium text-slate-600">Mostrar precios por producto en el pedido</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="showSupplierItemPrices" type="checkbox" onchange="onDataChange()" class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 2: Agregar Producto -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 id="itemFormTitle" class="font-bold text-slate-900 text-sm uppercase tracking-wider">Agregar Producto</h2>
+        <button id="cancelEditBtn" onclick="cancelEdit()" class="hidden text-xs text-rose-600 font-semibold">Cancelar edición</button>
+      </div>
+
+      <!-- Foto desde galería -->
+      <div class="flex items-center gap-3">
+        <label for="itemPhotoInput" class="w-20 h-20 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center cursor-pointer bg-slate-50 hover:bg-slate-100 overflow-hidden shrink-0">
+          <img id="itemPhotoPreview" src="" alt="" class="w-full h-full object-cover hidden" />
+          <div id="itemPhotoPlaceholder" class="text-center px-1">
+            <div class="text-xl leading-none">📷</div>
+            <span class="text-[10px] font-semibold text-slate-500">Galería</span>
+          </div>
+        </label>
+        <input id="itemPhotoInput" type="file" accept="image/*" onchange="handleItemPhoto(event)" class="hidden" />
+        <div class="flex-1 space-y-2">
+          <input id="itemDesc" type="text" placeholder="Descripción (Ej: Camiseta Real Madrid Local)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+          <input id="itemNotes" type="text" placeholder="Detalles / Estampado (Ej: #10 JAMES, manga larga)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Talla -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Talla</label>
+        <div class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" onclick="pickSize('S')" class="size-btn px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">S</button>
+          <button type="button" onclick="pickSize('M')" class="size-btn px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">M</button>
+          <button type="button" onclick="pickSize('L')" class="size-btn px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">L</button>
+          <button type="button" onclick="pickSize('XL')" class="size-btn px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">XL</button>
+          <button type="button" onclick="pickSize('XXL')" class="size-btn px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">XXL</button>
+          <input id="itemSize" type="text" placeholder="Otra (Ej: 12, 40)" oninput="clearSizeButtons()" class="flex-1 min-w-[110px] border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Cantidad y Precio -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
+          <input id="itemQty" type="number" inputmode="numeric" min="1" value="1" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Cliente ($)</label>
+          <input id="itemPrice" type="number" inputmode="numeric" min="0" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Costo Proveedor (opc.)</label>
+          <input id="itemCost" type="number" inputmode="numeric" min="0" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <button id="addItemBtn" onclick="saveItem()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm transition shadow-sm">
+        + Agregar al pedido
+      </button>
+    </section>
+
+    <!-- Lista editable de productos -->
+    <section id="itemsListSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-slate-900 text-sm uppercase tracking-wider">Productos (<span id="itemsCount">0</span>)</h2>
+      </div>
+      <div id="itemsList" class="space-y-2"></div>
+    </section>
+
+    <!-- Sección 3: Abonos y Saldos -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <h2 id="financeTitle" class="font-bold text-slate-900 text-sm uppercase tracking-wider">Pagos y Abonos (Cliente)</h2>
+
+      <!-- Finanzas Cliente -->
+      <div id="clientFinance" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Envío / Domicilio (opcional)</label>
+            <input id="clientShipping" type="number" inputmode="numeric" min="0" placeholder="0" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Abono recibido ($)</label>
+            <input id="clientDeposit" type="number" inputmode="numeric" min="0" placeholder="0" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Total</p>
+            <p id="uiClientTotal" class="font-extrabold text-sm text-slate-900">$ 0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Abono</p>
+            <p id="uiClientDeposit" class="font-extrabold text-sm text-emerald-600">$ 0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Pendiente</p>
+            <p id="uiClientBalance" class="font-extrabold text-sm text-rose-600">$ 0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Finanzas Proveedor -->
+      <div id="supplierFinance" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-slate-600">Total pedido proveedor ($)</label>
+              <button type="button" onclick="calcSupplierTotalFromCosts()" class="text-[11px] text-emerald-700 font-semibold underline">
+                Sumar costos
+              </button>
+            </div>
+            <input id="supplierTotalManual" type="number" inputmode="numeric" min="0" placeholder="Ej: 150000" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Abono hecho al proveedor ($)</label>
+            <input id="supplierDeposit" type="number" inputmode="numeric" min="0" placeholder="0" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Total</p>
+            <p id="uiSupplierTotal" class="font-extrabold text-sm text-slate-900">$ 0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Abonado</p>
+            <p id="uiSupplierDeposit" class="font-extrabold text-sm text-emerald-600">$ 0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">Pendiente</p>
+            <p id="uiSupplierBalance" class="font-extrabold text-sm text-rose-600">$ 0</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Nota adicional (opcional)</label>
+        <input id="docNote" type="text" placeholder="Ej: Entregar antes del viernes / Empacar en bolsa" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+      </div>
+    </section>
+
+    <!-- Sección 4: Vista Previa del Documento -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-slate-900 text-sm uppercase tracking-wider">Vista Previa del Documento</h2>
+        <span id="previewBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">FACTURA CLIENTE</span>
+      </div>
+
+      <!-- Contenedor que se exporta -->
+      <div class="overflow-x-auto rounded-2xl shadow-md border border-slate-200 bg-white">
+        <div id="export-wrapper" class="p-5 sm:p-6 bg-white text-slate-800 min-w-[320px]">
+          <!-- Encabezado del documento -->
+          <div class="flex items-start justify-between gap-3 pb-4 border-b-2 border-slate-900">
+            <div class="flex items-center gap-3 min-w-0">
+              <img id="docLogo" src="" alt="" class="w-14 h-14 object-contain rounded-lg hidden shrink-0" />
+              <div class="min-w-0">
+                <h3 id="docStoreName" class="font-black text-lg text-slate-900 leading-tight uppercase">DIEGOL TIENDA DEPORTIVA</h3>
+                <p id="docStorePhone" class="text-xs text-slate-600 mt-0.5 hidden"></p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div id="docTypeLabel" class="inline-block bg-slate-900 text-emerald-400 text-[11px] font-extrabold px-2.5 py-1 rounded-md tracking-wider uppercase">
+                FACTURA
+              </div>
+              <p class="text-xs font-bold text-slate-900 mt-1.5">N° <span id="docPreviewNum">001</span></p>
+              <p id="docPreviewDate" class="text-[11px] text-slate-500"></p>
+            </div>
+          </div>
+
+          <!-- Datos Cliente / Proveedor -->
+          <div id="docPartyBox" class="mt-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs space-y-1">
+          </div>
+
+          <!-- Productos en el documento -->
+          <div class="mt-4">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 pb-2 border-b border-slate-200 flex justify-between">
+              <span>Detalle del pedido</span>
+              <span id="docUnitsLabel">0 uds</span>
+            </div>
+            <div id="docItemsContainer" class="divide-y divide-slate-200">
+              <p class="text-xs text-slate-400 text-center py-6">Agrega productos arriba para verlos aquí.</p>
+            </div>
+          </div>
+
+          <!-- Totales, Abono y Pendiente -->
+          <div id="docTotalsBox" class="mt-4 pt-3 border-t-2 border-slate-900 space-y-1.5 text-sm">
+          </div>
+
+          <!-- Nota final -->
+          <div id="docNoteBox" class="hidden mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+            <span class="font-bold">Nota:</span> <span id="docNoteText"></span>
+          </div>
+
+          <p class="mt-5 text-center text-[10px] text-slate-400 font-medium">
+            Gracias por tu confianza • <span id="docFooterName">DIEGOL TIENDA DEPORTIVA</span>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra inferior fija de guardado y exportación -->
+  <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 p-2.5 z-30 shadow-lg">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 gap-1.5 sm:gap-2">
+      <button onclick="saveCurrentToHistory(true)" class="bg-sky-600 hover:bg-sky-500 text-white font-bold py-2.5 px-1.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1 shadow-sm">
+        💾 Guardar
+      </button>
+      <button onclick="exportPNG()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-1.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1 shadow-sm">
+        🖼️ Imagen
+      </button>
+      <button onclick="exportPDF()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-1.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1 shadow-sm">
+        📄 PDF
+      </button>
+      <button onclick="copyWhatsAppText()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 px-1.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1 border border-slate-300">
+        💬 Copiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Historial de Pedidos -->
+  <div id="historyModal" class="fixed inset-0 bg-black/60 z-50 hidden items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="font-extrabold text-slate-900 text-base">Historial de Pedidos</h3>
+          <p id="historySummaryText" class="text-[11px] text-slate-500">0 pedidos guardados</p>
+        </div>
+        <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-lg leading-none flex items-center justify-center">×</button>
+      </div>
+
+      <!-- Buscador y filtros -->
+      <div class="p-3 border-b border-slate-200 space-y-2.5 bg-white">
+        <input id="historySearch" type="search" placeholder="Buscar por cliente, proveedor, N° o producto..." oninput="renderHistoryList()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        <div class="flex gap-1.5">
+          <button type="button" onclick="setHistoryFilter('all')" id="hf_all" class="hist-filter active flex-1 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">Todos</button>
+          <button type="button" onclick="setHistoryFilter('pending')" id="hf_pending" class="hist-filter flex-1 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">Con saldo</button>
+          <button type="button" onclick="setHistoryFilter('paid')" id="hf_paid" class="hist-filter flex-1 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white">Pagados</button>
+        </div>
+      </div>
+
+      <!-- Lista de pedidos -->
+      <div id="historyList" class="p-3 overflow-y-auto space-y-2.5 flex-1 bg-slate-100">
+        <p class="text-xs text-slate-400 text-center py-10">Aún no tienes pedidos guardados.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Mi Tienda -->
+  <div id="storeModal" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Configurar Mi Tienda</h3>
+        <button onclick="closeStoreModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold leading-none">×</button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label for="storeLogoInput" class="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center cursor-pointer bg-slate-50 overflow-hidden shrink-0">
+          <img id="storeLogoPreview" src="" alt="" class="w-full h-full object-contain hidden" />
+          <span id="storeLogoPlaceholder" class="text-[10px] text-slate-500 text-center font-semibold">Subir Logo</span>
+        </label>
+        <input id="storeLogoInput" type="file" accept="image/*" onchange="handleStoreLogo(event)" class="hidden" />
+        <div class="space-y-1">
+          <p class="text-xs font-semibold text-slate-700">Logo de tu tienda</p>
+          <p class="text-[11px] text-slate-500">Se guarda en tu celular para todas tus facturas y pedidos.</p>
+          <button type="button" onclick="removeStoreLogo()" class="text-[11px] text-rose-600 font-semibold">Quitar logo</button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de la tienda</label>
+          <input id="cfgStoreName" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp de tu tienda</label>
+          <input id="cfgStorePhone" type="tel" placeholder="Ej: 300 123 4567" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Dirección principal de tu tienda</label>
+          <input id="cfgStoreAddress" type="text" placeholder="Para llenar rápido el envío al proveedor" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <button onclick="saveStoreConfig()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm">
+        Guardar configuración
+      </button>
+    </div>
+  </div>
+
+  <!-- Notificación flotante -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity z-50 whitespace-nowrap">
+  </div>
+
+  <script>
+    const STORE_KEY = 'diegol_store_cfg_v2';
+    const DRAFT_KEY = 'diegol_order_draft_v3';
+    const HISTORY_FALLBACK_KEY = 'diegol_orders_fallback_v1';
+    const DB_NAME = 'diegol_pedidos_db';
+    const DB_STORE = 'orders';
+
+    let storeConfig = {
+      name: 'DIEGOL TIENDA DEPORTIVA',
+      phone: '',
+      address: '',
+      logo: ''
+    };
+
+    function createBlankState(docNum = '001') {
+      return {
+        id: 'ord_' + Date.now(),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        mode: 'cliente',
+        docNumber: docNum,
+        clientName: '',
+        clientPhone: '',
+        clientAddress: '',
+        clientShipping: 0,
+        clientDeposit: 0,
+        supplierName: '',
+        supplierPhone: '',
+        shippingAddress: storeConfig.address || '',
+        showSupplierItemPrices: false,
+        supplierTotalManual: 0,
+        supplierDeposit: 0,
+        docNote: '',
+        items: []
+      };
+    }
+
+    let state = createBlankState('001');
+    let historyOrders = [];
+    let historyFilter = 'all';
+    let currentItemPhoto = '';
+    let editingIndex = -1;
+
+    // --- IndexedDB para guardar historial con fotos sin límite corto ---
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error('No IndexedDB'));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAllOrders() {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        try {
+          return JSON.parse(localStorage.getItem(HISTORY_FALLBACK_KEY) || '[]');
+        } catch (err) {
+          return [];
+        }
+      }
+    }
+
+    async function dbPutOrder(order) {
+      try {
+        const db = await openDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(order);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        const list = historyOrders.filter(o => o.id !== order.id);
+        list.unshift(order);
+        try {
+          localStorage.setItem(HISTORY_FALLBACK_KEY, JSON.stringify(list));
+        } catch (err) {}
+      }
+    }
+
+    async function dbDeleteOrder(id) {
+      try {
+        const db = await openDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        const list = historyOrders.filter(o => o.id !== id);
+        try {
+          localStorage.setItem(HISTORY_FALLBACK_KEY, JSON.stringify(list));
+        } catch (err) {}
+      }
+    }
+
+    async function refreshHistoryCache() {
+      const list = await dbGetAllOrders();
+      list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+      historyOrders = list;
+      updateHistoryBadge();
+    }
+
+    function updateHistoryBadge() {
+      const badge = document.getElementById('historyBadge');
+      if (historyOrders.length > 0) {
+        badge.textContent = historyOrders.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function saveCurrentToHistory(showFeedback = true) {
+      readInputsIntoState();
+      if (state.items.length === 0 && !state.clientName && !state.supplierName) {
+        if (showFeedback) showToast('Agrega al menos un producto o cliente para guardar');
+        return false;
+      }
+      if (!state.id) state.id = 'ord_' + Date.now();
+      if (!state.createdAt) state.createdAt = Date.now();
+      state.updatedAt = Date.now();
+
+      const snapshot = JSON.parse(JSON.stringify(state));
+      await dbPutOrder(snapshot);
+      await refreshHistoryCache();
+      saveDraft();
+      if (showFeedback) showToast('Pedido #' + state.docNumber + ' guardado en el historial');
+      return true;
+    }
+
+    function openHistoryModal() {
+      refreshHistoryCache().then(() => {
+        renderHistoryList();
+        const modal = document.getElementById('historyModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('historyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setHistoryFilter(filter) {
+      historyFilter = filter;
+      ['all', 'pending', 'paid'].forEach(f => {
+        document.getElementById('hf_' + f).classList.toggle('active', f === filter);
+      });
+      renderHistoryList();
+    }
+
+    function calcOrderFinancials(ord) {
+      const items = ord.items || [];
+      const subtotal = items.reduce((s, it) => s + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
+      const clientTotal = subtotal + (Number(ord.clientShipping) || 0);
+      const clientDeposit = Number(ord.clientDeposit) || 0;
+      const clientBalance = Math.max(0, clientTotal - clientDeposit);
+
+      const costsSum = items.reduce((s, it) => s + ((Number(it.cost) || 0) * (Number(it.qty) || 1)), 0);
+      const supplierTotal = (Number(ord.supplierTotalManual) || 0) > 0 ? Number(ord.supplierTotalManual) : costsSum;
+      const supplierDeposit = Number(ord.supplierDeposit) || 0;
+      const supplierBalance = Math.max(0, supplierTotal - supplierDeposit);
+
+      return { subtotal, clientTotal, clientDeposit, clientBalance, supplierTotal, supplierDeposit, supplierBalance };
+    }
+
+    function renderHistoryList() {
+      const q = (document.getElementById('historySearch').value || '').trim().toLowerCase();
+      const container = document.getElementById('historyList');
+      const totalSaved = historyOrders.length;
+      document.getElementById('historySummaryText').textContent =
+        totalSaved + (totalSaved === 1 ? ' pedido guardado' : ' pedidos guardados');
+
+      const filtered = historyOrders.filter(ord => {
+        const fin = calcOrderFinancials(ord);
+        const hasPending = fin.clientBalance > 0 || fin.supplierBalance > 0;
+        if (historyFilter === 'pending' && !hasPending) return false;
+        if (historyFilter === 'paid' && hasPending) return false;
+
+        if (!q) return true;
+        const haystack = [
+          ord.docNumber,
+          ord.clientName,
+          ord.clientPhone,
+          ord.supplierName,
+          ord.docNote,
+          ...(ord.items || []).map(it => it.desc + ' ' + (it.notes || ''))
+        ].join(' ').toLowerCase();
+        return haystack.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-10">${
+          totalSaved === 0
+            ? 'Aún no tienes pedidos guardados. Toca "Guardar" o exporta una factura/pedido.'
+            : 'No hay pedidos que coincidan con ese filtro.'
+        }</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(ord => {
+        const fin = calcOrderFinancials(ord);
+        const units = (ord.items || []).reduce((s, it) => s + (Number(it.qty) || 1), 0);
+        const dateStr = new Date(ord.updatedAt || ord.createdAt || Date.now()).toLocaleDateString('es-CO', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        });
+        const firstPhoto = (ord.items || []).find(it => it.photo)?.photo || '';
+        const titleName = ord.clientName || (ord.supplierName ? 'Prov: ' + ord.supplierName : 'Sin nombre');
+        const isCurrent = ord.id === state.id;
+
+        return `
+          <div class="bg-white rounded-2xl border ${isCurrent ? 'border-emerald-500 ring-1 ring-emerald-200' : 'border-slate-200'} p-3 shadow-sm space-y-2.5">
+            <div class="flex items-start gap-3">
+              ${firstPhoto
+                ? `<img src="${firstPhoto}" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />`
+                : `<div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">#${escapeHtml(ord.docNumber)}</div>`
+              }
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(titleName)}</p>
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">N° ${escapeHtml(ord.docNumber)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500">${dateStr} • ${units} ${units === 1 ? 'unidad' : 'unidades'}</p>
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                  ${fin.clientTotal > 0 ? `
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${fin.clientBalance > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+                      Cliente: ${fin.clientBalance > 0 ? 'Debe ' + formatCOP(fin.clientBalance) : 'Pagado (' + formatCOP(fin.clientTotal) + ')'}
+                    </span>
+                  ` : ''}
+                  ${fin.supplierTotal > 0 ? `
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${fin.supplierBalance > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">
+                      Prov: ${fin.supplierBalance > 0 ? 'Pend. ' + formatCOP(fin.supplierBalance) : 'Pagado'}
+                    </span>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button onclick="deleteFromHistory('${ord.id}')" class="text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-lg">
+                Eliminar
+              </button>
+              <button onclick="loadFromHistory('${ord.id}')" class="text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 px-4 py-1.5 rounded-lg">
+                Abrir / Editar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadFromHistory(id) {
+      const found = historyOrders.find(o => o.id === id);
+      if (!found) return;
+      state = Object.assign(createBlankState('001'), JSON.parse(JSON.stringify(found)));
+      clearItemForm();
+      syncInputsFromState();
+      renderItemsList();
+      saveDraft();
+      setMode(state.mode || 'cliente');
+      closeHistoryModal();
+      showToast('Pedido #' + state.docNumber + ' cargado');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteFromHistory(id) {
+      if (!confirm('¿Eliminar este pedido del historial?')) return;
+      await dbDeleteOrder(id);
+      await refreshHistoryCache();
+      renderHistoryList();
+      showToast('Pedido eliminado del historial');
+    }
+
+    function getNextDocNumber() {
+      let maxNum = parseInt(state.docNumber, 10) || 0;
+      historyOrders.forEach(o => {
+        const n = parseInt(o.docNumber, 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      });
+      return String(maxNum + 1).padStart(3, '0');
+    }
+
+    // --- Utilidades generales ---
+    function formatCOP(num) {
+      const n = Math.round(Number(num) || 0);
+      return '$ ' + n.toLocaleString('es-CO');
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('opacity-0'), 2300);
+    }
+
+    function compressImage(file, maxWidth, callback) {
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxWidth) {
+            h = Math.round((h * maxWidth) / w);
+            w = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const isPng = file.type === 'image/png';
+          const out = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.78);
+          callback(out);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleItemPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImage(file, 650, function (dataUrl) {
+        currentItemPhoto = dataUrl;
+        const img = document.getElementById('itemPhotoPreview');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('itemPhotoPlaceholder').classList.add('hidden');
+      });
+    }
+
+    function handleStoreLogo(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      compressImage(file, 400, function (dataUrl) {
+        storeConfig.logo = dataUrl;
+        updateStoreLogoPreview();
+      });
+    }
+
+    function removeStoreLogo() {
+      storeConfig.logo = '';
+      document.getElementById('storeLogoInput').value = '';
+      updateStoreLogoPreview();
+    }
+
+    function updateStoreLogoPreview() {
+      const img = document.getElementById('storeLogoPreview');
+      const ph = document.getElementById('storeLogoPlaceholder');
+      if (storeConfig.logo) {
+        img.src = storeConfig.logo;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    function openStoreModal() {
+      document.getElementById('cfgStoreName').value = storeConfig.name;
+      document.getElementById('cfgStorePhone').value = storeConfig.phone;
+      document.getElementById('cfgStoreAddress').value = storeConfig.address;
+      updateStoreLogoPreview();
+      const modal = document.getElementById('storeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStoreModal() {
+      const modal = document.getElementById('storeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveStoreConfig() {
+      storeConfig.name = document.getElementById('cfgStoreName').value.trim() || 'DIEGOL TIENDA DEPORTIVA';
+      storeConfig.phone = document.getElementById('cfgStorePhone').value.trim();
+      storeConfig.address = document.getElementById('cfgStoreAddress').value.trim();
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(storeConfig));
+      } catch (e) {}
+      applyStoreConfig();
+      renderPreview();
+      closeStoreModal();
+      showToast('Datos de tienda guardados');
+    }
+
+    function applyStoreConfig() {
+      document.getElementById('headerStoreName').textContent = storeConfig.name;
+      document.getElementById('docStoreName').textContent = storeConfig.name;
+      document.getElementById('docFooterName').textContent = storeConfig.name;
+
+      const hLogo = document.getElementById('headerLogo');
+      const dLogo = document.getElementById('docLogo');
+      if (storeConfig.logo) {
+        hLogo.src = storeConfig.logo;
+        hLogo.classList.remove('hidden');
+        dLogo.src = storeConfig.logo;
+        dLogo.classList.remove('hidden');
+      } else {
+        hLogo.classList.add('hidden');
+        dLogo.classList.add('hidden');
+      }
+
+      const dPhone = document.getElementById('docStorePhone');
+      if (storeConfig.phone) {
+        dPhone.textContent = 'WhatsApp: ' + storeConfig.phone;
+        dPhone.classList.remove('hidden');
+      } else {
+        dPhone.classList.add('hidden');
+      }
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      const isClient = mode === 'cliente';
+
+      const tabC = document.getElementById('tabCliente');
+      const tabP = document.getElementById('tabProveedor');
+      if (isClient) {
+        tabC.className = 'py-2 text-sm font-bold rounded-lg transition bg-emerald-500 text-slate-950';
+        tabP.className = 'py-2 text-sm font-bold rounded-lg transition text-slate-300 hover:text-white';
+      } else {
+        tabP.className = 'py-2 text-sm font-bold rounded-lg transition bg-emerald-500 text-slate-950';
+        tabC.className = 'py-2 text-sm font-bold rounded-lg transition text-slate-300 hover:text-white';
+      }
+
+      document.getElementById('partyTitle').textContent = isClient ? 'Datos del Cliente' : 'Datos del Proveedor y Envío';
+      document.getElementById('clientFields').classList.toggle('hidden', !isClient);
+      document.getElementById('supplierFields').classList.toggle('hidden', isClient);
+
+      document.getElementById('financeTitle').textContent = isClient ? 'Pagos y Abonos (Cliente)' : 'Pagos y Abonos (Proveedor)';
+      document.getElementById('clientFinance').classList.toggle('hidden', !isClient);
+      document.getElementById('supplierFinance').classList.toggle('hidden', isClient);
+
+      const badge = document.getElementById('previewBadge');
+      badge.textContent = isClient ? 'FACTURA CLIENTE' : 'PEDIDO PROVEEDOR';
+      badge.className = isClient
+        ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800'
+        : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800';
+
+      saveDraft();
+      renderPreview();
+    }
+
+    function useStoreAddress() {
+      if (!storeConfig.address) {
+        showToast('Configura tu dirección en "Tienda" primero');
+        return;
+      }
+      document.getElementById('shippingAddress').value = storeConfig.address;
+      onDataChange();
+    }
+
+    function useClientAddress() {
+      const addr = document.getElementById('clientAddress').value.trim();
+      if (!addr) {
+        showToast('Primero escribe la dirección del cliente');
+        return;
+      }
+      document.getElementById('shippingAddress').value = addr;
+      onDataChange();
+    }
+
+    function pickSize(size) {
+      document.getElementById('itemSize').value = size;
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.textContent === size);
+      });
+    }
+
+    function clearSizeButtons() {
+      const val = document.getElementById('itemSize').value.trim().toUpperCase();
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.textContent === val);
+      });
+    }
+
+    function clearItemForm() {
+      currentItemPhoto = '';
+      editingIndex = -1;
+      document.getElementById('itemPhotoInput').value = '';
+      document.getElementById('itemPhotoPreview').classList.add('hidden');
+      document.getElementById('itemPhotoPlaceholder').classList.remove('hidden');
+      document.getElementById('itemDesc').value = '';
+      document.getElementById('itemNotes').value = '';
+      document.getElementById('itemSize').value = '';
+      document.getElementById('itemQty').value = '1';
+      document.getElementById('itemPrice').value = '';
+      document.getElementById('itemCost').value = '';
+      clearSizeButtons();
+      document.getElementById('itemFormTitle').textContent = 'Agregar Producto';
+      document.getElementById('addItemBtn').textContent = '+ Agregar al pedido';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function saveItem() {
+      const desc = document.getElementById('itemDesc').value.trim();
+      const notes = document.getElementById('itemNotes').value.trim();
+      const size = document.getElementById('itemSize').value.trim() || 'Única';
+      const qty = Math.max(1, parseInt(document.getElementById('itemQty').value, 10) || 1);
+      const price = Math.max(0, Number(document.getElementById('itemPrice').value) || 0);
+      const cost = Math.max(0, Number(document.getElementById('itemCost').value) || 0);
+
+      if (!desc && !currentItemPhoto) {
+        showToast('Agrega al menos una foto o descripción');
+        return;
+      }
+
+      const item = {
+        photo: currentItemPhoto,
+        desc: desc || 'Producto deportivo',
+        notes,
+        size,
+        qty,
+        price,
+        cost
+      };
+
+      if (editingIndex >= 0) {
+        state.items[editingIndex] = item;
+        showToast('Producto actualizado');
+      } else {
+        state.items.push(item);
+        showToast('Producto agregado');
+      }
+
+      clearItemForm();
+      renderItemsList();
+      saveDraft();
+      renderPreview();
+    }
+
+    function editItem(idx) {
+      const it = state.items[idx];
+      if (!it) return;
+      editingIndex = idx;
+      currentItemPhoto = it.photo || '';
+      const img = document.getElementById('itemPhotoPreview');
+      const ph = document.getElementById('itemPhotoPlaceholder');
+      if (currentItemPhoto) {
+        img.src = currentItemPhoto;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+      document.getElementById('itemDesc').value = it.desc;
+      document.getElementById('itemNotes').value = it.notes || '';
+      document.getElementById('itemSize').value = it.size;
+      clearSizeButtons();
+      document.getElementById('itemQty').value = it.qty;
+      document.getElementById('itemPrice').value = it.price || '';
+      document.getElementById('itemCost').value = it.cost || '';
+      document.getElementById('itemFormTitle').textContent = 'Editando Producto';
+      document.getElementById('addItemBtn').textContent = 'Guardar cambios';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      window.scrollTo({ top: 180, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      clearItemForm();
+    }
+
+    function removeItem(idx) {
+      state.items.splice(idx, 1);
+      if (editingIndex === idx) clearItemForm();
+      renderItemsList();
+      saveDraft();
+      renderPreview();
+    }
+
+    function renderItemsList() {
+      const sec = document.getElementById('itemsListSection');
+      const list = document.getElementById('itemsList');
+      document.getElementById('itemsCount').textContent = state.items.length;
+
+      if (state.items.length === 0) {
+        sec.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+
+      sec.classList.remove('hidden');
+      list.innerHTML = state.items.map((it, idx) => `
+        <div class="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+          ${it.photo
+            ? `<img src="${it.photo}" class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />`
+            : `<div class="w-14 h-14 rounded-lg bg-slate-200 flex items-center justify-center text-slate-400 text-xs font-bold shrink-0">Sin foto</div>`
+          }
+          <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs text-slate-900 truncate">${escapeHtml(it.desc)}</p>
+            <p class="text-[11px] text-slate-600">Talla: <b>${escapeHtml(it.size)}</b> • Cant: <b>${it.qty}</b></p>
+            ${it.notes ? `<p class="text-[11px] text-slate-500 truncate">${escapeHtml(it.notes)}</p>` : ''}
+            <p class="text-[11px] font-bold text-emerald-700 mt-0.5">
+              Cliente: ${formatCOP(it.price * it.qty)}
+              ${it.cost > 0 ? `<span class="text-slate-500 font-medium"> • Costo: ${formatCOP(it.cost * it.qty)}</span>` : ''}
+            </p>
+          </div>
+          <div class="flex flex-col gap-1 shrink-0">
+            <button onclick="editItem(${idx})" class="text-[11px] bg-white border border-slate-300 px-2.5 py-1 rounded-lg font-semibold text-slate-700">Editar</button>
+            <button onclick="removeItem(${idx})" class="text-[11px] bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg font-semibold text-rose-600">Borrar</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function calcSupplierTotalFromCosts() {
+      const sum = state.items.reduce((acc, it) => acc + (Number(it.cost) || 0) * (Number(it.qty) || 1), 0);
+      if (sum <= 0) {
+        showToast('No has puesto "Costo Proveedor" en los productos');
+        return;
+      }
+      document.getElementById('supplierTotalManual').value = sum;
+      onDataChange();
+      showToast('Total calculado con los costos');
+    }
+
+    function readInputsIntoState() {
+      state.docNumber = document.getElementById('docNumber').value.trim() || '001';
+      state.clientName = document.getElementById('clientName').value.trim();
+      state.clientPhone = document.getElementById('clientPhone').value.trim();
+      state.clientAddress = document.getElementById('clientAddress').value.trim();
+      state.clientShipping = Math.max(0, Number(document.getElementById('clientShipping').value) || 0);
+      state.clientDeposit = Math.max(0, Number(document.getElementById('clientDeposit').value) || 0);
+
+      state.supplierName = document.getElementById('supplierName').value.trim();
+      state.supplierPhone = document.getElementById('supplierPhone').value.trim();
+      state.shippingAddress = document.getElementById('shippingAddress').value.trim();
+      state.showSupplierItemPrices = document.getElementById('showSupplierItemPrices').checked;
+      state.supplierTotalManual = Math.max(0, Number(document.getElementById('supplierTotalManual').value) || 0);
+      state.supplierDeposit = Math.max(0, Number(document.getElementById('supplierDeposit').value) || 0);
+
+      state.docNote = document.getElementById('docNote').value.trim();
+    }
+
+    function onDataChange() {
+      readInputsIntoState();
+      saveDraft();
+      renderPreview();
+    }
+
+    function renderPreview() {
+      const isClient = state.mode === 'cliente';
+      const today = new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' });
+      const fin = calcOrderFinancials(state);
+
+      document.getElementById('docTypeLabel').textContent = isClient ? 'FACTURA' : 'ORDEN DE PEDIDO';
+      document.getElementById('docPreviewNum').textContent = state.docNumber;
+      document.getElementById('docPreviewDate').textContent = today;
+
+      const totalUnits = state.items.reduce((s, it) => s + it.qty, 0);
+      document.getElementById('docUnitsLabel').textContent = totalUnits + (totalUnits === 1 ? ' unidad' : ' unidades');
+
+      // Cajas resumen de UI
+      document.getElementById('uiClientTotal').textContent = formatCOP(fin.clientTotal);
+      document.getElementById('uiClientDeposit').textContent = formatCOP(fin.clientDeposit);
+      document.getElementById('uiClientBalance').textContent = formatCOP(fin.clientBalance);
+
+      document.getElementById('uiSupplierTotal').textContent = formatCOP(fin.supplierTotal);
+      document.getElementById('uiSupplierDeposit').textContent = formatCOP(fin.supplierDeposit);
+      document.getElementById('uiSupplierBalance').textContent = formatCOP(fin.supplierBalance);
+
+      // Caja de datos cliente / proveedor
+      const partyBox = document.getElementById('docPartyBox');
+      if (isClient) {
+        partyBox.innerHTML = `
+          <div class="flex gap-2"><span class="font-bold text-slate-500 w-20 shrink-0">Cliente:</span><span class="font-bold text-slate-900">${escapeHtml(state.clientName || 'Sin especificar')}</span></div>
+          ${state.clientPhone ? `<div class="flex gap-2"><span class="font-bold text-slate-500 w-20 shrink-0">WhatsApp:</span><span class="text-slate-800">${escapeHtml(state.clientPhone)}</span></div>` : ''}
+          ${state.clientAddress ? `<div class="flex gap-2"><span class="font-bold text-slate-500 w-20 shrink-0">Dirección:</span><span class="text-slate-800">${escapeHtml(state.clientAddress)}</span></div>` : ''}
+        `;
+      } else {
+        partyBox.innerHTML = `
+          ${state.supplierName ? `<div class="flex gap-2"><span class="font-bold text-slate-500 w-24 shrink-0">Proveedor:</span><span class="font-bold text-slate-900">${escapeHtml(state.supplierName)}</span></div>` : ''}
+          ${state.supplierPhone ? `<div class="flex gap-2"><span class="font-bold text-slate-500 w-24 shrink-0">WhatsApp:</span><span class="text-slate-800">${escapeHtml(state.supplierPhone)}</span></div>` : ''}
+          <div class="flex gap-2"><span class="font-bold text-slate-500 w-24 shrink-0">Enviar a:</span><span class="font-bold text-slate-900">${escapeHtml(state.shippingAddress || storeConfig.address || 'Por confirmar')}</span></div>
+        `;
+      }
+
+      // Ítems del documento
+      const itemsContainer = document.getElementById('docItemsContainer');
+      if (state.items.length === 0) {
+        itemsContainer.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Agrega productos arriba para verlos aquí.</p>';
+      } else {
+        itemsContainer.innerHTML = state.items.map((it) => {
+          const unitVal = isClient ? it.price : (it.cost > 0 ? it.cost : it.price);
+          const showPrice = isClient || state.showSupplierItemPrices;
+          const imgSize = isClient ? 'w-16 h-16' : 'w-24 h-24';
+
+          return `
+            <div class="py-3 flex items-start gap-3">
+              ${it.photo
+                ? `<img src="${it.photo}" class="${imgSize} rounded-xl object-cover border border-slate-200 shrink-0" />`
+                : `<div class="${imgSize} rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] text-slate-400 font-semibold shrink-0">Sin foto</div>`
+              }
+              <div class="flex-1 min-w-0">
+                <p class="font-bold text-sm text-slate-900 leading-snug">${escapeHtml(it.desc)}</p>
+                <div class="flex flex-wrap gap-1.5 mt-1">
+                  <span class="inline-block bg-slate-900 text-white text-[11px] font-bold px-2 py-0.5 rounded-md">Talla: ${escapeHtml(it.size)}</span>
+                  <span class="inline-block bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-bold px-2 py-0.5 rounded-md">Cant: ${it.qty}</span>
+                </div>
+                ${it.notes ? `<p class="text-xs text-slate-600 mt-1.5 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">${escapeHtml(it.notes)}</p>` : ''}
+                ${showPrice ? `
+                  <div class="mt-1.5 flex items-baseline justify-between text-xs">
+                    <span class="text-slate-500">${it.qty} × ${formatCOP(unitVal)}</span>
+                    <span class="font-extrabold text-slate-900 text-sm">${formatCOP(unitVal * it.qty)}</span>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Totales, Abonos y Pendiente
+      const totalsBox = document.getElementById('docTotalsBox');
+      if (isClient) {
+        totalsBox.classList.remove('hidden');
+        let html = '';
+        if (state.clientShipping > 0) {
+          html += `<div class="flex justify-between text-xs text-slate-600"><span>Subtotal</span><span class="font-semibold">${formatCOP(fin.subtotal)}</span></div>`;
+          html += `<div class="flex justify-between text-xs text-slate-600"><span>Envío</span><span class="font-semibold">${formatCOP(state.clientShipping)}</span></div>`;
+        }
+        html += `<div class="flex justify-between text-base font-black text-slate-900 pt-1"><span>TOTAL</span><span>${formatCOP(fin.clientTotal)}</span></div>`;
+        if (fin.clientDeposit > 0) {
+          html += `<div class="flex justify-between text-sm font-bold text-emerald-700"><span>Abono realizado</span><span>- ${formatCOP(fin.clientDeposit)}</span></div>`;
+          html += `<div class="flex justify-between text-base font-black ${fin.clientBalance === 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200'} px-3 py-2 rounded-xl border mt-2">
+            <span>${fin.clientBalance === 0 ? 'SALDO PENDIENTE (PAGADO)' : 'SALDO PENDIENTE'}</span>
+            <span>${formatCOP(fin.clientBalance)}</span>
+          </div>`;
+        }
+        totalsBox.innerHTML = html;
+      } else {
+        if (fin.supplierTotal > 0 || fin.supplierDeposit > 0) {
+          totalsBox.classList.remove('hidden');
+          let html = '';
+          if (fin.supplierTotal > 0) {
+            html += `<div class="flex justify-between text-base font-black text-slate-900"><span>TOTAL PEDIDO</span><span>${formatCOP(fin.supplierTotal)}</span></div>`;
+          }
+          if (fin.supplierDeposit > 0) {
+            html += `<div class="flex justify-between text-sm font-bold text-emerald-700"><span>Abono realizado</span><span>${fin.supplierTotal > 0 ? '- ' : ''}${formatCOP(fin.supplierDeposit)}</span></div>`;
+          }
+          if (fin.supplierTotal > 0) {
+            html += `<div class="flex justify-between text-base font-black ${fin.supplierBalance === 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200'} px-3 py-2 rounded-xl border mt-2">
+              <span>${fin.supplierBalance === 0 ? 'SALDO PENDIENTE (PAGADO)' : 'SALDO PENDIENTE'}</span>
+              <span>${formatCOP(fin.supplierBalance)}</span>
+            </div>`;
+          }
+          totalsBox.innerHTML = html;
+        } else {
+          totalsBox.classList.add('hidden');
+          totalsBox.innerHTML = '';
+        }
+      }
+
+      // Nota
+      const noteBox = document.getElementById('docNoteBox');
+      if (state.docNote) {
+        document.getElementById('docNoteText').textContent = state.docNote;
+        noteBox.classList.remove('hidden');
+      } else {
+        noteBox.classList.add('hidden');
+      }
+    }
+
+    async function buildDocumentCanvas() {
+      const target = document.getElementById('export-wrapper');
+      return await html2canvas(target, {
+        scale: 2.5,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        windowWidth: 640
+      });
+    }
+
+    async function exportPNG() {
+      if (state.items.length === 0) {
+        showToast('Agrega al menos un producto primero');
+        return;
+      }
+      await saveCurrentToHistory(false);
+      showToast('Generando imagen...');
+      try {
+        const canvas = await buildDocumentCanvas();
+        const link = document.createElement('a');
+        const prefix = state.mode === 'cliente' ? 'Factura' : 'Pedido_Proveedor';
+        const who = (state.mode === 'cliente' ? state.clientName : state.supplierName).replace(/[^a-zA-Z0-9]/g, '_');
+        link.download = `${prefix}_${state.docNumber}${who ? '_' + who : ''}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Imagen descargada y guardada en historial');
+      } catch (err) {
+        showToast('Error al generar la imagen');
+      }
+    }
+
+    async function exportPDF() {
+      if (state.items.length === 0) {
+        showToast('Agrega al menos un producto primero');
+        return;
+      }
+      await saveCurrentToHistory(false);
+      showToast('Generando PDF...');
+      try {
+        const canvas = await buildDocumentCanvas();
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+        const imgW = pageW - margin * 2;
+        const imgH = (canvas.height * imgW) / canvas.width;
+
+        let heightLeft = imgH;
+        let position = margin;
+
+        pdf.addImage(imgData, 'JPEG', margin, position, imgW, imgH);
+        heightLeft -= (pageH - margin * 2);
+
+        while (heightLeft > 0) {
+          position = heightLeft - imgH + margin;
+          pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', margin, position, imgW, imgH);
+          heightLeft -= (pageH - margin * 2);
+        }
+
+        const prefix = state.mode === 'cliente' ? 'Factura' : 'Pedido_Proveedor';
+        const who = (state.mode === 'cliente' ? state.clientName : state.supplierName).replace(/[^a-zA-Z0-9]/g, '_');
+        pdf.save(`${prefix}_${state.docNumber}${who ? '_' + who : ''}.pdf`);
+        showToast('PDF descargado y guardado en historial');
+      } catch (err) {
+        showToast('Error al generar el PDF');
+      }
+    }
+
+    async function copyWhatsAppText() {
+      if (state.items.length === 0) {
+        showToast('Agrega al menos un producto primero');
+        return;
+      }
+      await saveCurrentToHistory(false);
+      const isClient = state.mode === 'cliente';
+      const fin = calcOrderFinancials(state);
+      let lines = [];
+      lines.push(`*${storeConfig.name}*`);
+      lines.push(isClient ? `*FACTURA N° ${state.docNumber}*` : `*PEDIDO PROVEEDOR N° ${state.docNumber}*`);
+      lines.push('');
+
+      if (isClient) {
+        if (state.clientName) lines.push(`*Cliente:* ${state.clientName}`);
+        if (state.clientPhone) lines.push(`*WhatsApp:* ${state.clientPhone}`);
+        if (state.clientAddress) lines.push(`*Dirección:* ${state.clientAddress}`);
+      } else {
+        if (state.supplierName) lines.push(`*Proveedor:* ${state.supplierName}`);
+        lines.push(`*Enviar a:* ${state.shippingAddress || storeConfig.address || 'Por confirmar'}`);
+      }
+
+      lines.push('');
+      lines.push('*Productos:*');
+      state.items.forEach((it, i) => {
+        const unitVal = isClient ? it.price : (it.cost > 0 ? it.cost : it.price);
+        const showPrice = isClient || state.showSupplierItemPrices;
+        let line = `${i + 1}. ${it.desc} | Talla: ${it.size} | Cant: ${it.qty}`;
+        if (showPrice) line += ` | ${formatCOP(unitVal * it.qty)}`;
+        lines.push(line);
+        if (it.notes) lines.push(`   _${it.notes}_`);
+      });
+
+      lines.push('');
+      if (isClient) {
+        if (state.clientShipping > 0) lines.push(`Envío: ${formatCOP(state.clientShipping)}`);
+        lines.push(`*TOTAL:* ${formatCOP(fin.clientTotal)}`);
+        if (fin.clientDeposit > 0) {
+          lines.push(`Abono: ${formatCOP(fin.clientDeposit)}`);
+          lines.push(`*SALDO PENDIENTE:* ${formatCOP(fin.clientBalance)}`);
+        }
+      } else {
+        if (fin.supplierTotal > 0) lines.push(`*TOTAL PEDIDO:* ${formatCOP(fin.supplierTotal)}`);
+        if (fin.supplierDeposit > 0) lines.push(`Abono realizado: ${formatCOP(fin.supplierDeposit)}`);
+        if (fin.supplierTotal > 0) lines.push(`*SALDO PENDIENTE:* ${formatCOP(fin.supplierBalance)}`);
+      }
+
+      if (state.docNote) {
+        lines.push('');
+        lines.push(`*Nota:* ${state.docNote}`);
+      }
+
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Texto copiado y guardado en historial'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Texto copiado y guardado en historial');
+      }
+    }
+
+    async function resetOrder() {
+      if (state.items.length > 0) {
+        if (!confirm('¿Empezar un pedido nuevo? (El actual se guardará primero en el historial)')) return;
+        await saveCurrentToHistory(false);
+      }
+      const nextNum = getNextDocNumber();
+      const prevMode = state.mode;
+      const prevShowPrices = state.showSupplierItemPrices;
+      state = createBlankState(nextNum);
+      state.mode = prevMode;
+      state.showSupplierItemPrices = prevShowPrices;
+
+      clearItemForm();
+      syncInputsFromState();
+      renderItemsList();
+      saveDraft();
+      renderPreview();
+      showToast('Pedido nuevo #' + nextNum + ' listo');
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('docNumber').value = state.docNumber;
+      document.getElementById('clientName').value = state.clientName;
+      document.getElementById('clientPhone').value = state.clientPhone;
+      document.getElementById('clientAddress').value = state.clientAddress;
+      document.getElementById('clientShipping').value = state.clientShipping || '';
+      document.getElementById('clientDeposit').value = state.clientDeposit || '';
+
+      document.getElementById('supplierName').value = state.supplierName;
+      document.getElementById('supplierPhone').value = state.supplierPhone;
+      document.getElementById('shippingAddress').value = state.shippingAddress;
+      document.getElementById('showSupplierItemPrices').checked = !!state.showSupplierItemPrices;
+      document.getElementById('supplierTotalManual').value = state.supplierTotalManual || '';
+      document.getElementById('supplierDeposit').value = state.supplierDeposit || '';
+      document.getElementById('docNote').value = state.docNote;
+    }
+
+    async function init() {
+      try {
+        const savedStore = localStorage.getItem(STORE_KEY);
+        if (savedStore) storeConfig = Object.assign(storeConfig, JSON.parse(savedStore));
+        const savedDraft = localStorage.getItem(DRAFT_KEY);
+        if (savedDraft) state = Object.assign(createBlankState('001'), JSON.parse(savedDraft));
+      } catch (e) {}
+
+      await refreshHistoryCache();
+      applyStoreConfig();
+      syncInputsFromState();
+      renderItemsList();
+      setMode(state.mode || 'cliente');
+    }
+
+    init();
+  </script>
+</body>
+</html>
