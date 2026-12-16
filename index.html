@@ -131,9 +131,9 @@
           <input id="shippingAddress" type="text" placeholder="Dirección a donde debe enviar el proveedor" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
         </div>
         <div class="flex items-center justify-between pt-1 border-t border-slate-100">
-          <span class="text-xs font-medium text-slate-600">Mostrar precios por producto en el pedido</span>
+          <span class="text-xs font-medium text-slate-600">Mostrar precios de proveedor en el pedido</span>
           <label class="relative inline-flex items-center cursor-pointer">
-            <input id="showSupplierItemPrices" type="checkbox" onchange="onDataChange()" class="sr-only peer" />
+            <input id="showSupplierPrices" type="checkbox" checked onchange="onDataChange()" class="sr-only peer" />
             <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
           </label>
         </div>
@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <!-- Cantidad y Precio -->
+      <!-- Cantidad y Precios -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad</label>
@@ -187,7 +187,7 @@
           <input id="itemPrice" type="number" inputmode="numeric" min="0" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
         </div>
         <div class="col-span-2 sm:col-span-1">
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Costo Proveedor (opc.)</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Precio Proveedor ($)</label>
           <input id="itemCost" type="number" inputmode="numeric" min="0" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
         </div>
       </div>
@@ -242,12 +242,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-semibold text-slate-600">Total pedido proveedor ($)</label>
+              <label class="text-xs font-semibold text-slate-600">Total manual (opcional)</label>
               <button type="button" onclick="calcSupplierTotalFromCosts()" class="text-[11px] text-emerald-700 font-semibold underline">
-                Sumar costos
+                Usar suma auto
               </button>
             </div>
-            <input id="supplierTotalManual" type="number" inputmode="numeric" min="0" placeholder="Ej: 150000" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+            <input id="supplierTotalManual" type="number" inputmode="numeric" min="0" placeholder="Automático según precios" oninput="onDataChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Abono hecho al proveedor ($)</label>
@@ -457,7 +457,7 @@
         supplierName: '',
         supplierPhone: '',
         shippingAddress: storeConfig.address || '',
-        showSupplierItemPrices: false,
+        showSupplierPrices: true,
         supplierTotalManual: 0,
         supplierDeposit: 0,
         docNote: '',
@@ -680,7 +680,7 @@
                   ` : ''}
                   ${fin.supplierTotal > 0 ? `
                     <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${fin.supplierBalance > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-sky-50 text-sky-700 border border-sky-200'}">
-                      Prov: ${fin.supplierBalance > 0 ? 'Pend. ' + formatCOP(fin.supplierBalance) : 'Pagado'}
+                      Prov: ${fin.supplierBalance > 0 ? 'Pend. ' + formatCOP(fin.supplierBalance) : 'Pagado (' + formatCOP(fin.supplierTotal) + ')'}
                     </span>
                   ` : ''}
                 </div>
@@ -703,6 +703,9 @@
       const found = historyOrders.find(o => o.id === id);
       if (!found) return;
       state = Object.assign(createBlankState('001'), JSON.parse(JSON.stringify(found)));
+      if (typeof state.showSupplierPrices !== 'boolean') {
+        state.showSupplierPrices = true;
+      }
       clearItemForm();
       syncInputsFromState();
       renderItemsList();
@@ -1054,7 +1057,7 @@
             ${it.notes ? `<p class="text-[11px] text-slate-500 truncate">${escapeHtml(it.notes)}</p>` : ''}
             <p class="text-[11px] font-bold text-emerald-700 mt-0.5">
               Cliente: ${formatCOP(it.price * it.qty)}
-              ${it.cost > 0 ? `<span class="text-slate-500 font-medium"> • Costo: ${formatCOP(it.cost * it.qty)}</span>` : ''}
+              ${it.cost > 0 ? `<span class="text-sky-700 font-semibold"> • Prov.: ${formatCOP(it.cost * it.qty)}</span>` : ''}
             </p>
           </div>
           <div class="flex flex-col gap-1 shrink-0">
@@ -1066,14 +1069,9 @@
     }
 
     function calcSupplierTotalFromCosts() {
-      const sum = state.items.reduce((acc, it) => acc + (Number(it.cost) || 0) * (Number(it.qty) || 1), 0);
-      if (sum <= 0) {
-        showToast('No has puesto Costo Proveedor en los productos');
-        return;
-      }
-      document.getElementById('supplierTotalManual').value = sum;
+      document.getElementById('supplierTotalManual').value = '';
       onDataChange();
-      showToast('Total calculado con los costos');
+      showToast('Total del proveedor en modo automático');
     }
 
     function readInputsIntoState() {
@@ -1087,7 +1085,7 @@
       state.supplierName = document.getElementById('supplierName').value.trim();
       state.supplierPhone = document.getElementById('supplierPhone').value.trim();
       state.shippingAddress = document.getElementById('shippingAddress').value.trim();
-      state.showSupplierItemPrices = document.getElementById('showSupplierItemPrices').checked;
+      state.showSupplierPrices = document.getElementById('showSupplierPrices').checked;
       state.supplierTotalManual = Math.max(0, Number(document.getElementById('supplierTotalManual').value) || 0);
       state.supplierDeposit = Math.max(0, Number(document.getElementById('supplierDeposit').value) || 0);
 
@@ -1140,8 +1138,8 @@
         itemsContainer.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Agrega productos arriba para verlos aquí.</p>';
       } else {
         itemsContainer.innerHTML = state.items.map((it) => {
-          const unitVal = isClient ? it.price : (it.cost > 0 ? it.cost : it.price);
-          const showPrice = isClient || state.showSupplierItemPrices;
+          const unitVal = isClient ? (Number(it.price) || 0) : (Number(it.cost) || 0);
+          const showPrice = isClient ? true : !!state.showSupplierPrices;
           const imgSize = isClient ? 'w-16 h-16' : 'w-24 h-24';
 
           return `
@@ -1315,8 +1313,8 @@
       lines.push('');
       lines.push('*Productos:*');
       state.items.forEach((it, i) => {
-        const unitVal = isClient ? it.price : (it.cost > 0 ? it.cost : it.price);
-        const showPrice = isClient || state.showSupplierItemPrices;
+        const unitVal = isClient ? (Number(it.price) || 0) : (Number(it.cost) || 0);
+        const showPrice = isClient ? true : !!state.showSupplierPrices;
         let line = `${i + 1}. ${it.desc} | Talla: ${it.size} | Cant: ${it.qty}`;
         if (showPrice) line += ` | ${formatCOP(unitVal * it.qty)}`;
         lines.push(line);
@@ -1363,10 +1361,10 @@
       }
       const nextNum = getNextDocNumber();
       const prevMode = state.mode;
-      const prevShowPrices = state.showSupplierItemPrices;
+      const prevShowPrices = state.showSupplierPrices;
       state = createBlankState(nextNum);
       state.mode = prevMode;
-      state.showSupplierItemPrices = prevShowPrices;
+      state.showSupplierPrices = prevShowPrices;
 
       clearItemForm();
       syncInputsFromState();
@@ -1393,7 +1391,7 @@
       document.getElementById('supplierName').value = state.supplierName;
       document.getElementById('supplierPhone').value = state.supplierPhone;
       document.getElementById('shippingAddress').value = state.shippingAddress;
-      document.getElementById('showSupplierItemPrices').checked = !!state.showSupplierItemPrices;
+      document.getElementById('showSupplierPrices').checked = state.showSupplierPrices !== false;
       document.getElementById('supplierTotalManual').value = state.supplierTotalManual || '';
       document.getElementById('supplierDeposit').value = state.supplierDeposit || '';
       document.getElementById('docNote').value = state.docNote;
@@ -1404,7 +1402,12 @@
         const savedStore = localStorage.getItem(STORE_KEY);
         if (savedStore) storeConfig = Object.assign(storeConfig, JSON.parse(savedStore));
         const savedDraft = localStorage.getItem(DRAFT_KEY);
-        if (savedDraft) state = Object.assign(createBlankState('001'), JSON.parse(savedDraft));
+        if (savedDraft) {
+          state = Object.assign(createBlankState('001'), JSON.parse(savedDraft));
+          if (typeof state.showSupplierPrices !== 'boolean') {
+            state.showSupplierPrices = true;
+          }
+        }
       } catch (e) {}
 
       await refreshHistoryCache();
